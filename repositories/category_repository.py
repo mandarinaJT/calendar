@@ -21,3 +21,39 @@ class CategoryRepository:
                 }
                 for category in categories
             ]
+
+    def create(self, name: str, color: str):
+    
+            with get_session() as session:
+                category = Category(
+                    name=name,
+                    color=color
+                )
+    
+                session.add(category)
+                session.commit()
+                session.refresh(category)
+    
+                return category.id
+
+    def update_event(self, category_id: int, **data):
+            with get_session() as session:
+                category = session.get(category, category_id)
+    
+                if category is None:
+                    return False
+    
+                for key, value in data.items():
+                    setattr(category, key, value)
+    
+                session.commit()
+                return True
+
+    def delete(self, category_id: int):
+            with get_session() as session:
+                category = session.get(Category, category_id)
+    
+                if category is not None:
+                    session.delete(category)
+                    session.commit()
+

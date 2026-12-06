@@ -1,15 +1,18 @@
 
 STYLESHEET = """
+* {
+    font-family: "Chillax Variable";
+}
 QMainWindow {
     background-color: #FAF8FA;
     color: #302832;
-    font-family: "Segoe UI";
+    font-family: "Chillax Variable";
     font-size: 10pt;
 }
 
 QWidget {
     color: #302832;
-    font-family: "Segoe UI";
+    font-family: "Chillax Variable";
 }
 
 QFrame#sidebar {
@@ -42,16 +45,15 @@ QLabel#subtitle {
 }
 
 QPushButton {
-    background-color: transparent;
-    border: none;
-    border-radius: 9px;
-    padding: 9px 12px;
-    text-align: left;
-    color: #655B64;
+    background-color: #F8F3F6;
+    color: #554B55;
+    border: 1px solid #EDE5EA;
+    border-radius: 8px;
+    padding: 7px 12px;
 }
 
 QPushButton:hover {
-    background-color: #FFF0F6;
+    background-color: #FCE8F1;
     color: #D94F91;
 }
 
@@ -171,3 +173,106 @@ QPushButton:pressed {
     background-color: #F9DCEB;
 }
 """
+
+
+CALENDAR_STYLE = """
+QCalendarWidget {
+    background-color: #FFFFFF;
+    border: none;
+    border-radius: 12px;
+}
+
+/* Gornja navigacija */
+QCalendarWidget QWidget#qt_calendar_navigationbar {
+    background-color: #FFFFFF;
+    padding: 8px;
+}
+
+/* Mesec i godina */
+QCalendarWidget QToolButton {
+    color: #554B55;
+    background-color: #F8F3F6;
+    border: none;
+    border-radius: 7px;
+    padding: 6px;
+    font-size: 11pt;
+    font-weight: 600;
+}
+
+QCalendarWidget QToolButton:hover {
+    color: #D94F91;
+    background-color: #FCE8F1;
+}
+
+QCalendarWidget QToolButton:pressed {
+    background-color: #F5D5E4;
+}
+
+/* Kontrole za promenu godine */
+QCalendarWidget QSpinBox {
+    color: #554B55;
+    background-color: #F8F3F6;
+    border: 1px solid #EDE5EA;
+    border-radius: 6px;
+    padding: 4px;
+    padding-right: 20px;
+    min-width: 55px;
+}
+
+/* Dugmad za promenu godine */
+QCalendarWidget QSpinBox::up-button,
+QCalendarWidget QSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: right;
+    width: 16px;
+    border: none;
+    background-color: #F8F3F6;
+}
+
+QCalendarWidget QSpinBox::up-button {
+    subcontrol-position: right top;
+    border-top-right-radius: 5px;
+    color: pink;
+}
+
+QCalendarWidget QSpinBox::down-button {
+    subcontrol-position: right bottom;
+    border-bottom-right-radius: 5px;
+    color: pink;
+}
+
+
+QCalendarWidget QSpinBox::up-button:hover,
+QCalendarWidget QSpinBox::down-button:hover {
+    background-color: #FCE8F1;
+}
+
+/* Padajući meni za izbor meseca */
+QCalendarWidget QMenu {
+    background-color: white;
+    color: #403641;
+}
+
+/* Dani u kalendaru */
+QCalendarWidget QAbstractItemView {
+    background-color: white;
+    alternate-background-color: #FAF7F9;
+    color: #554B55;
+    selection-background-color: #D94F91;
+    selection-color: white;
+    border: none;
+    outline: none;
+    font-size: 11pt;
+}
+
+/* Dani koji nisu u trenutnom mesecu */
+QCalendarWidget QAbstractItemView:disabled {
+    color: #C8C1C8;
+}
+
+/* Vikendi */
+QCalendarWidget QAbstractItemView {
+    gridline-color: transparent;
+}
+"""
+

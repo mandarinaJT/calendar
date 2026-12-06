@@ -86,6 +86,7 @@ class EventRepository:
 
             session.commit()
             return True
+        
     def delete(self, event_id: int):
         with get_session() as session:
             event = session.get(Event, event_id)

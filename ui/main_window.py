@@ -14,11 +14,11 @@ from PySide6.QtWidgets import (
     QSizePolicy,
 )
 
-from ui.styles import STYLESHEET
+from ui.styles import STYLESHEET, CALENDAR_STYLE
 from repositories.event_repository import EventRepository
 from repositories.category_repository import CategoryRepository
 from ui.event_dialog import EventDialog
-
+from ui.category_dialog import CategoryDialog
 
 MONTHS = [
     "januar", "februar", "mart", "april",
@@ -30,6 +30,67 @@ DAYS = [
     "ponedeljak", "utorak", "sreda", "četvrtak",
     "petak", "subota", "nedelja"
 ]
+
+
+class CategoryRow(QFrame):
+
+    def __init__(self, category, parent=None):
+        super().__init__(parent)
+
+        self.category = category
+        self.setObjectName("categoryRow")
+        self.setMouseTracking(True)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(5, 4, 5, 4)
+        layout.setSpacing(9)
+
+        dot = QLabel("●")
+        dot.setStyleSheet(
+            f"color: {category['color']}; font-size: 13pt;"
+        )
+
+        name = QLabel(category["name"])
+        name.setStyleSheet("color: #655B64;")
+
+        self.delete_button = QPushButton("×")
+        self.delete_button.setObjectName("deleteCategoryButton")  # OVO NEDOSTAJE
+        self.delete_button.setFixedSize(24, 24)
+        self.delete_button.setCursor(
+            Qt.CursorShape.PointingHandCursor
+        )
+        self.delete_button.setStyleSheet("""
+            QPushButton#deleteCategoryButton {
+                color: #D94F65;
+                background-color: transparent;
+                border: none;
+                font-family: Arial;
+                font-size: 20px;
+                font-weight: bold;
+                padding: 0px;
+            }
+
+            QPushButton#deleteCategoryButton:hover {
+                color: white;
+                background-color: #D94F65;
+                border-radius: 6px;
+            }
+        """)
+
+        self.delete_button.hide()
+
+        layout.addWidget(dot)
+        layout.addWidget(name)
+        layout.addStretch()
+        layout.addWidget(self.delete_button)
+
+    def enterEvent(self, event):
+        self.delete_button.show()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.delete_button.hide()
+        super().leaveEvent(event)
 
 
 class MainWindow(QMainWindow):
@@ -92,18 +153,45 @@ class MainWindow(QMainWindow):
         separator.setObjectName("separator")
         layout.addWidget(separator)
 
+        category_header = QHBoxLayout()
+
         category_title = QLabel("KATEGORIJE")
         category_title.setObjectName("sectionTitle")
-        layout.addWidget(category_title)
 
-        self.add_category(layout, "#6C9CEB", "Posao")
-        self.add_category(layout, "#61B98A", "Fakultet")
-        self.add_category(layout, "#E8AD62", "Lično")
-        self.add_category(layout, "#A49AA2", "Ostalo")
+        category_header.addWidget(category_title)
+        category_header.addStretch()
+
+        layout.addLayout(category_header)
+
+        self.category_list_layout = QVBoxLayout()
+        self.category_list_layout.setSpacing(5)
+
+        layout.addLayout(self.category_list_layout)
+
+        add_category_button = QPushButton("+  Dodaj kategoriju")
+        add_category_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        add_category_button.setStyleSheet("""
+            QPushButton {
+                color: #D94F91;
+                background: transparent;
+                border: none;
+                text-align: left;
+                padding: 7px 4px;
+            }
+            QPushButton:hover {
+                background-color: #FFF0F6;
+                border-radius: 6px;
+            }
+        """)
+        add_category_button.clicked.connect(self.show_add_category_dialog)
+
+        layout.addWidget(add_category_button)
+
+        self.refresh_categories()
 
         layout.addStretch()
 
-        footer = QLabel("Offline kalendar")
+        footer = QLabel("Pametnjaković")
         footer.setObjectName("subtitle")
         layout.addWidget(footer)
 
@@ -144,7 +232,7 @@ class MainWindow(QMainWindow):
         self.page_title = QLabel("Mesečni kalendar")
         self.page_title.setObjectName("pageTitle")
 
-        self.page_subtitle = QLabel("Pregled svih tvojih događaja")
+        self.page_subtitle = QLabel("Ogranizovana")
         self.page_subtitle.setObjectName("subtitle")
 
         header_labels.addWidget(self.page_title)
@@ -200,6 +288,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(calendar_header)
 
         self.calendar = QCalendarWidget()
+        self.calendar.setStyleSheet(CALENDAR_STYLE)
         self.calendar.setGridVisible(False)
         self.calendar.setFirstDayOfWeek(Qt.DayOfWeek.Monday)
         self.calendar.setVerticalHeaderFormat(
@@ -457,15 +546,83 @@ class MainWindow(QMainWindow):
     def show_month_view(self):
         self.page_title.setText("Mesečni kalendar")
         self.page_subtitle.setText(
-            "Pregled svih tvojih događaja"
+            "Ogranizovana"
         )
 
     def show_day_view(self):
         self.page_title.setText("Dnevni raspored")
         self.page_subtitle.setText(
-            "Pregled događaja za izabrani dan"
+            "Ogranizovana"
         )
 
+    # # --------------------------------------------------
+    # # CATEGORY
+    # # --------------------------------------------------
+    def refresh_categories(self):
+        while self.category_list_layout.count():
+            item = self.category_list_layout.takeAt(0)
+
+            if item.widget():
+                item.widget().deleteLater()
+
+        categories = self.category_repository.get_all()
+
+        for category in categories:
+            row = CategoryRow(category)
+
+            row.delete_button.clicked.connect(
+                lambda checked=False, c=category:
+                    self.delete_category(c)
+            )
+
+            self.category_list_layout.addWidget(row)
+
+
+    def show_add_category_dialog(self):
+        dialog = CategoryDialog(self)
+
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            data = dialog.get_data()
+
+            try:
+                self.category_repository.create(**data)
+
+                self.refresh_categories()
+
+            except Exception as error:
+                QMessageBox.critical(
+                    self,
+                    "Greška",
+                    f"Kategorija nije sačuvana:\n{error}"
+                )
+
+
+    def delete_category(self, category):
+        confirmation = QMessageBox.question(
+            self,
+            "Brisanje kategorije",
+            f'Da li sigurno želiš da obrišeš kategoriju '
+            f'"{category["name"]}"?',
+            QMessageBox.StandardButton.Yes |
+            QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+
+        if confirmation != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            self.category_repository.delete(category["id"])
+
+            self.refresh_categories()
+            self.update_selected_date()
+
+        except Exception as error:
+            QMessageBox.critical(
+                self,
+                "Greška",
+                f"Kategorija nije obrisana:\n{error}"
+            )
     # # --------------------------------------------------
     # # TEMPORARY ACTIONS
     # # --------------------------------------------------
