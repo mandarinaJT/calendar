@@ -14,11 +14,29 @@ from PySide6.QtWidgets import (
     QSizePolicy,
 )
 
+from PySide6.QtGui import QIcon
+from pathlib import Path
+
 from ui.styles import STYLESHEET, CALENDAR_STYLE
 from repositories.event_repository import EventRepository
 from repositories.category_repository import CategoryRepository
 from ui.event_dialog import EventDialog
 from ui.category_dialog import CategoryDialog
+from datetime import datetime
+from models.event import Event
+from ui.event_calendar import EventCalendar
+from ui.clickable_label import ClickableLabel
+from ui.resource_path import resource_path
+
+from PySide6.QtCore import QEvent
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import QWidget
+
+import random
+
+from pathlib import Path
+from PySide6.QtCore import QTimer, QSize
+from PySide6.QtGui import QMovie
 
 MONTHS = [
     "januar", "februar", "mart", "april",
@@ -104,6 +122,8 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(STYLESHEET)
         self.event_repository = EventRepository()
         self.category_repository = CategoryRepository()
+        self.active_popups = []
+        self.setWindowIcon(QIcon(str(resource_path("assets/icon.ico"))))
         
         self.setup_ui()
 
@@ -169,10 +189,11 @@ class MainWindow(QMainWindow):
         layout.addLayout(self.category_list_layout)
 
         add_category_button = QPushButton("+  Dodaj kategoriju")
+        add_category_button.setObjectName("categoryButton")
         add_category_button.setCursor(Qt.CursorShape.PointingHandCursor)
         add_category_button.setStyleSheet("""
             QPushButton {
-                color: #D94F91;
+                color: #e78eb8;
                 background: transparent;
                 border: none;
                 text-align: left;
@@ -191,9 +212,16 @@ class MainWindow(QMainWindow):
 
         layout.addStretch()
 
-        footer = QLabel("Pametnjaković")
-        footer.setObjectName("subtitle")
+
+        footer = ClickableLabel("Klikni me")
+        footer.setObjectName("subtitleClickable")
+        footer.setCursor(Qt.CursorShape.PointingHandCursor)
+        footer.clicked.connect(self.show_pametna_gif)
         layout.addWidget(footer)
+        
+        footer2 = QLabel("Pametna")
+        footer2.setObjectName("subtitlePametna")
+        layout.addWidget(footer2)
 
         return sidebar
 
@@ -241,11 +269,14 @@ class MainWindow(QMainWindow):
         header.addLayout(header_labels)
         header.addStretch()
 
-        today_button = QPushButton("Danas")
-        today_button.setObjectName("todayButton")
-        today_button.clicked.connect(self.select_today)
+        
 
-        header.addWidget(today_button)
+        self.today_button = QPushButton("Danas")
+        self.today_button.setObjectName("todayButton")
+        self.today_button.setProperty("todaySelected", True)
+        self.today_button.clicked.connect(self.select_today)
+
+        header.addWidget(self.today_button)
 
         layout.addLayout(header)
 
@@ -270,6 +301,7 @@ class MainWindow(QMainWindow):
     def create_calendar_card(self):
         card = QFrame()
         card.setObjectName("contentCard")
+        card.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
 
         layout = QVBoxLayout(card)
         layout.setContentsMargins(18, 18, 18, 18)
@@ -277,32 +309,67 @@ class MainWindow(QMainWindow):
 
         calendar_header = QHBoxLayout()
 
-        calendar_title = QLabel("Kalendar")
-        calendar_title.setStyleSheet(
-            "font-size: 13pt; font-weight: 700;"
-        )
-
-        calendar_header.addWidget(calendar_title)
         calendar_header.addStretch()
 
         layout.addLayout(calendar_header)
 
-        self.calendar = QCalendarWidget()
+        self.calendar = EventCalendar()
         self.calendar.setStyleSheet(CALENDAR_STYLE)
         self.calendar.setGridVisible(False)
         self.calendar.setFirstDayOfWeek(Qt.DayOfWeek.Monday)
         self.calendar.setVerticalHeaderFormat(
             QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader
         )
-        self.calendar.setNavigationBarVisible(True)
+        self.calendar.setNavigationBarVisible(False)
         self.calendar.setDateEditEnabled(False)
 
+        self.update_calendar_event_colors()
+        self.calendar.selectionChanged.connect(
+            self.update_today_button_style,
+        )
         self.calendar.selectionChanged.connect(
             self.update_selected_date
         )
+        self.year_selector = YearSelector(
+            self.calendar.yearShown()
+        )
 
+        self.month_picker = MonthPicker(
+            self.calendar.monthShown()
+        )
+
+        self.month_picker.month_input.currentIndexChanged.connect(
+            self.change_calendar_month
+        )
+
+        self.year_selector.previous_button.clicked.connect(
+            lambda: self.change_calendar_year_down(
+                self.year_selector.year - 1
+            )
+        )
+        
+        self.year_selector.next_button.clicked.connect(
+            lambda: self.change_calendar_year_up(
+                self.year_selector.year + 1
+            )
+        )
+
+        self.calendar.currentPageChanged.connect(
+            self.sync_date_pickers
+        )
+
+        
+
+        picker_layout = QHBoxLayout()
+
+        picker_layout.addWidget(self.month_picker)
+        picker_layout.addWidget(self.year_selector)
+        picker_layout.addStretch()
+
+        layout.addLayout(picker_layout)
         layout.addWidget(self.calendar)
 
+        self.install_card_hover(card)
         return card
 
     # --------------------------------------------------
@@ -337,6 +404,7 @@ class MainWindow(QMainWindow):
 
         layout.addLayout(self.schedule_content, 1)
 
+        self.install_card_hover(card)
         return card
     # --------------------------------------------------
     # DATE HANDLING
@@ -449,6 +517,15 @@ class MainWindow(QMainWindow):
 
         self.schedule_content.addStretch()
 
+    def update_today_button_style(self):
+        is_today = self.calendar.selectedDate() == QDate.currentDate()
+
+        self.today_button.setProperty("todaySelected", is_today)
+
+        self.today_button.style().unpolish(self.today_button)
+        self.today_button.style().polish(self.today_button)
+        self.today_button.update()
+
     def edit_event(self, event):
         categories = self.category_repository.get_all()
 
@@ -476,7 +553,9 @@ class MainWindow(QMainWindow):
                     )
 
                     # Obavezno osvežavanje rasporeda
+                    self.update_calendar_event_colors()
                     self.update_selected_date()
+                    
 
             except Exception as error:
                 QMessageBox.critical(
@@ -501,6 +580,7 @@ class MainWindow(QMainWindow):
         if confirmation == QMessageBox.StandardButton.Yes:
             try:
                 self.event_repository.delete(event_id)
+                self.update_calendar_event_colors()
                 self.update_selected_date()
 
             except Exception as error:
@@ -526,7 +606,7 @@ class MainWindow(QMainWindow):
 
             try:
                 self.event_repository.create(**data)
-
+                self.update_calendar_event_colors()
                 self.update_selected_date()
 
             except Exception as error:
@@ -623,10 +703,240 @@ class MainWindow(QMainWindow):
                 "Greška",
                 f"Kategorija nije obrisana:\n{error}"
             )
-    # # --------------------------------------------------
-    # # TEMPORARY ACTIONS
-    # # --------------------------------------------------
 
+    def change_calendar_month(self, index):
+        year = self.calendar.yearShown()
+        month = index + 1
+
+        self.calendar.setCurrentPage(year, month)
+
+    def sync_date_pickers(self, year, month):
+        self.year_selector.year = year
+        self.year_selector.year_label.setText(str(year))
+
+        self.month_picker.month_input.blockSignals(True)
+        self.month_picker.month_input.setCurrentIndex(month - 1)
+        self.month_picker.month_input.blockSignals(False)
+
+    def change_calendar_year_up(self, year):
+        self.calendar.setCurrentPage(year, 1)
+        self.calendar.setSelectedDate(QDate(year, 1, 1))
+
+    def change_calendar_year_down(self, year):
+        self.calendar.setCurrentPage(year, 1)
+        self.calendar.setSelectedDate(QDate(year, 12, 1))
+
+    def update_calendar_event_colors(self):
+        events = self.event_repository.get_calendar_events()
+
+        date_colors = {}
+
+        for event in events:
+            color = event["category_color"]
+
+            if not color:
+                continue
+
+            start_date = event["start_at"].date()
+            end_date = event["end_at"].date()
+
+            current_date = start_date
+
+            while current_date <= end_date:
+                date_colors.setdefault(current_date, set()).add(color)
+                current_date = current_date.fromordinal(
+                    current_date.toordinal() + 1
+                )
+
+        self.calendar.set_event_colors({
+            event_date: sorted(colors)
+            for event_date, colors in date_colors.items()
+        })
+
+    def install_card_hover(self, card):
+        widgets = [card] + card.findChildren(QWidget)
+
+        for widget in widgets:
+            widget.installEventFilter(self)
+            widget._hover_card = card
+
+
+    def eventFilter(self, watched, event):
+        card = getattr(watched, "_hover_card", None)
+
+        if card and event.type() in (
+            QEvent.Type.Enter,
+            QEvent.Type.Leave
+        ):
+            hovered = card.rect().contains(
+                card.mapFromGlobal(QCursor.pos())
+            )
+
+            card.setProperty("hovered", hovered)
+
+            card.style().unpolish(card)
+            card.style().polish(card)
+            card.update()
+
+        return super().eventFilter(watched, event)
+
+    def show_pametna_gif(self):
+        parent = self.centralWidget()
+
+        popup = QLabel(parent)
+        popup.setFixedSize(180, 180)
+        popup.setScaledContents(True)
+
+        assets_dir = Path(__file__).resolve().parent.parent / "assets"
+
+        gif_paths = [
+            assets_dir / "Dance Cat GIF.gif",
+            assets_dir / "Dance Dancing GIF.gif",
+            assets_dir / "Happy Dance GIF.gif",
+            assets_dir / "Cat Meme GIF.gif",
+            assets_dir / "Cat Sticker GIF.gif",
+            assets_dir / "Cat Tongue GIF.gif",
+            assets_dir / "Dance Dancing GIF (1).gif",
+        ]
+
+        gif_path = random.choice(gif_paths)
+
+        movie = QMovie(str(gif_path))
+        movie.setScaledSize(QSize(180, 180))
+
+        popup.setMovie(movie)
+
+        max_x = max(0, parent.width() - popup.width())
+        max_y = max(0, parent.height() - popup.height())
+
+        x = random.randint(0, max_x)
+        y = random.randint(0, max_y)
+
+        popup.move(x, y)
+        popup.raise_()
+        popup.show()
+
+        movie.start()
+
+        # Zadrži reference dok se GIF prikazuje
+        self.active_popups.append((popup, movie))
+
+        def remove_popup():
+            movie.stop()
+            popup.deleteLater()
+
+            self.active_popups = [
+                item for item in self.active_popups
+                if item[0] != popup
+            ]
+
+        QTimer.singleShot(3000, remove_popup)
+
+from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QComboBox
+from PySide6.QtCore import Qt
+
+class YearSelector(QWidget):
+    def __init__(self, year, parent=None):
+        super().__init__(parent)
+
+        self.year = year
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+
+        self.year_label = QLabel(str(self.year))
+        self.year_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.previous_button = QPushButton("‹")
+        self.next_button = QPushButton("›")
+
+        for button in (self.previous_button, self.next_button):
+            button.setFixedSize(32, 32)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet("""
+                QPushButton {
+                    background-color: #FCE8F1;
+                    color: #e78eb8;
+                    border: 1px solid #F3C8DC;
+                    border-radius: 8px;
+                    font-size: 20px;
+                    font-weight: bold;
+                }
+
+                QPushButton:hover {
+                    background-color: #F7D5E5;
+                }
+
+                QPushButton:pressed {
+                    background-color: #EFBBD3;
+                }
+            """)
+
+        self.year_label.setStyleSheet("""
+            QLabel {
+                color: #493D46;
+                font-size: 14px;
+                font-weight: bold;
+            }
+        """)
+
+        layout.addWidget(self.previous_button)
+        layout.addWidget(self.year_label)
+        layout.addWidget(self.next_button)
+
+    def update_year(self):
+        self.year_label.setText(str(self.year))
+
+class MonthPicker(QWidget):
+
+    def __init__(self, month, parent=None):
+        super().__init__(parent)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        self.month_input = QComboBox()
+        self.month_input.addItems([
+            "Januar", "Februar", "Mart", "April",
+            "Maj", "Jun", "Jul", "Avgust",
+            "Septembar", "Oktobar", "Novembar", "Decembar"
+        ])
+
+        self.month_input.setCurrentIndex(month - 1)
+
+        self.month_input.setStyleSheet("""
+            QComboBox {
+                background-color: #FCE8F1;
+                color: #e78eb8;
+                border: 1px solid #F3C8DC;
+                border-radius: 8px;
+                padding: 7px 12px;
+                min-width: 110px;
+                font-weight: bold;
+            }
+
+            QComboBox::hover {
+                background-color: #F7D5E5;
+            }
+
+            QComboBox::drop-down {
+                border: none;
+                width: 25px;
+            }
+
+            QComboBox QAbstractItemView {
+                background-color: white;
+                color: #493D46;
+                selection-background-color: #FCE8F1;
+                selection-color: #e78eb8;
+            }
+        """)
+
+        layout.addWidget(self.month_input)
+
+
+    
     # def show_add_event_message(self):
     #     QMessageBox.information(
     #         self,
@@ -634,3 +944,4 @@ class MainWindow(QMainWindow):
     #         "Dijalog za dodavanje događaja "
     #         "implementiraćemo u sledećem koraku."
     #     )
+

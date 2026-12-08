@@ -49,6 +49,7 @@ def initialize_database():
     Base.metadata.create_all(bind=engine)
 
     seed_default_categories()
+    seed_default_events()
 
 
 def get_session():
@@ -66,6 +67,7 @@ def seed_default_categories():
         Category(name="Fakultet", color="#50B86C"),
         Category(name="Lično", color="#E5A13D"),
         Category(name="Ostalo", color="#999999"),
+        Category(name="Ljubav", color="#D4289B"),
     ]
 
     with get_session() as session:
@@ -77,5 +79,55 @@ def seed_default_categories():
         for category in default_categories:
             if category.name not in existing_names:
                 session.add(category)
+
+        session.commit()
+
+def seed_default_events():
+    from models.event import Event
+    from datetime import datetime
+    from repositories import category_repository
+
+    cr = category_repository.CategoryRepository()
+
+    ljubav = cr.get_by_name("Ljubav")
+    default_events = [
+        Event(
+            title="Put za Niš",
+            description="Neodloživ događaj",
+            start_at=datetime(2026, 12, 10, 20, 0),
+            end_at=datetime(2026, 12, 10, 23, 30),
+            category_id=ljubav["id"]
+            ),
+        Event(
+            title=":(:(:(:(",
+            description=":(:(:(:(:(:(:(:(:(",
+            start_at=datetime(2026, 12, 14, 7, 0),
+            end_at=datetime(2026, 12, 14, 10, 30),
+            category_id=ljubav["id"]
+            ),
+        Event(
+            title="Tri meseca",
+            description=":):):):)",
+            start_at=datetime(2026, 12, 22, 0, 1),
+            end_at=datetime(2026, 12, 22, 23, 59),
+            category_id=ljubav["id"]
+        ),
+        Event(
+            title="Let za Barcelonu",
+            description="idemo u španiju",
+            start_at=datetime(2027, 1, 2, 10, 30),
+            end_at=datetime(2027, 1, 2, 12, 30),
+            category_id=ljubav["id"]
+            ),
+    ]
+
+    with get_session() as session:
+        existing_titles = {
+            event.title
+            for event in session.query(Event).all()
+        }
+        for event in default_events:
+            if event.title not in existing_titles:
+                session.add(event)
 
         session.commit()

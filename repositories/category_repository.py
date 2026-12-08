@@ -22,6 +22,36 @@ class CategoryRepository:
                 for category in categories
             ]
 
+    def get_by_id(self, category_id):
+        with get_session() as session:
+            statement = select(Category).where(Category.id == category_id)
+
+            category = session.scalar(statement)
+
+            if category is None:
+                return None
+
+            return {
+                "id": category.id,
+                "name": category.name,
+                "color": category.color
+            }
+
+    def get_by_name(self, category_name):
+        with get_session() as session:
+            statement = select(Category).where(Category.name == category_name)
+        
+            category = session.scalar(statement)
+        
+            if category is None:
+                return None
+        
+            return {
+                "id": category.id,
+                "name": category.name,
+                "color": category.color
+            }
+
     def create(self, name: str, color: str):
     
             with get_session() as session:

@@ -6,10 +6,22 @@ from database.connection import initialize_database
 from ui.main_window import MainWindow
 from PySide6.QtGui import QFontDatabase, QFont
 from pathlib import Path
+from PySide6.QtGui import QIcon
+from ui.resource_path import resource_path
 
 
 def main():
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+    icon_path = resource_path("assets/icon.ico")
+    app.setWindowIcon(QIcon(str(icon_path)))
+    
+
+    print("Putanja:", icon_path)
+    print("Apsolutna putanja:", Path(icon_path).resolve())
+    print("Fajl postoji:", Path(icon_path).exists())
+    print("Da li je fajl:", Path(icon_path).is_file())
+    print(QIcon(str(icon_path)).isNull())
 
     app.setOrganizationName("CalendarApp")
     app.setApplicationName("MyCalendar")

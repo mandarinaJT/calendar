@@ -50,7 +50,7 @@ class EventDialog(QDialog):
             "Izmeni događaj" if self.event_data else "Novi događaj"
         )
         title.setStyleSheet(
-            "font-size: 19pt; font-weight: 700; color: #D94F91;"
+            "font-size: 19pt; font-weight: 700; color: #e78eb8;"
         )
         layout.addWidget(title)
 

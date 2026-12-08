@@ -24,7 +24,7 @@ class CategoryDialog(QDialog):
         self.setMinimumWidth(350)
         self.setStyleSheet(STYLESHEET)
 
-        self.selected_color = QColor("#D94F91")
+        self.selected_color = QColor("#e78eb8")
 
         self.setup_ui()
 
@@ -35,7 +35,7 @@ class CategoryDialog(QDialog):
 
         title = QLabel("Nova kategorija")
         title.setStyleSheet(
-            "font-size: 19pt; font-weight: 700; color: #D94F91;"
+            "font-size: 19pt; font-weight: 700; color: #e78eb8;"
         )
         layout.addWidget(title)
 

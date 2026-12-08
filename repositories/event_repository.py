@@ -5,6 +5,7 @@ from sqlalchemy import select
 from database.connection import get_session
 from models.event import Event
 from models.category import Category
+from sqlalchemy.orm import joinedload
 
 class EventRepository:
 
@@ -73,7 +74,27 @@ class EventRepository:
                 }
                 for event, category in results
             ]
+        
+    def get_calendar_events(self):
+        with get_session() as session:
+            statement = select(Event).options(
+                joinedload(Event.category)
+            )
 
+            events = session.scalars(statement).all()
+
+            return [
+                {
+                    "start_at": event.start_at,
+                    "end_at": event.end_at,
+                    "category_color": (
+                        event.category.color
+                        if event.category else None
+                    )
+                }
+                for event in events
+            ]
+        
     def update_event(self, event_id: int, **data):
         with get_session() as session:
             event = session.get(Event, event_id)
